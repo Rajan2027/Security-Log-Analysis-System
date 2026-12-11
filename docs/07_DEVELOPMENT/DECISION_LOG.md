@@ -1,0 +1,35 @@
+# DECISION LOG
+
+**Status key:** PROPOSED (awaiting your approval), ACCEPTED, SUPERSEDED. Nothing below is ACCEPTED until you approve it.
+
+| ID | Date | Decision | Alternatives | Rationale | Revisit when | Status |
+|---|---|---|---|---|---|---|
+| D-001 | 2026-12-02 | Modular monolith + one worker | Microservices | Solo project, simplest viable | Module needs independent scaling | ACCEPTED (G2, 2 Dec 2026) |
+| D-002 | 2026-12-02 | Django + DRF backend | FastAPI, Flask | Built-in security features reduce hand-written code | You prefer FastAPI or already know it | ACCEPTED (G2, 2 Dec 2026) |
+| D-003 | 2026-12-02 | React + TypeScript + Vite SPA | Django templates + HTMX | Dense interactive UI needs | Time pressure → HTMX option | ACCEPTED (G2, 2 Dec 2026) |
+| D-004 | 2026-12-02 | PostgreSQL 18.x only (no search engine) | Elasticsearch/OpenSearch, SQLite | Volume expectation; Postgres FTS enough | Measured latency over target at realistic volume | ACCEPTED (G2, 2 Dec 2026) |
+| D-005 | 2026-12-02 | Postgres-backed job worker, no Redis/Kafka/Celery | Celery+Redis | Fewer services to run/secure | Throughput proven insufficient | ACCEPTED (G2, 2 Dec 2026) |
+| D-006 | 2026-12-02 | Session cookies + CSRF, Argon2id | JWT in browser storage | Lower XSS exposure | Third-party API clients needed | ACCEPTED (G2, 2 Dec 2026) |
+| D-007 | 2026-12-02 | Dedup hash includes in-file occurrence index | Raw-line hash only | Avoids collapsing legitimate same-second bursts | Overlapping-file issues observed | ACCEPTED (G2, 2 Dec 2026) |
+| D-008 | 2026-12-02 | Async ingestion with job states | Synchronous | UX and isolation for 10 MB files | n/a | ACCEPTED (G2, 2 Dec 2026) |
+| D-009 | 2026-12-02 | Light theme default, tokens for dark | Dark default | Academic demos/printing | Your preference | ACCEPTED (G2, 2 Dec 2026) |
+| D-010 | 2026-12-02 | Django version: choose between the current long-term-support line (5.2.x available on PyPI) and the newest line (6.x available). Chosen: Django 5.2 LTS. Verified from Django's published schedule: security-only fixes until April 2028; 6.2 LTS planned April 2027, so plan an upgrade then | Newest 6.x | Fewer upgrade surprises for a long-lived project | Need a 6.x-only feature | ACCEPTED (G2, 2 Dec 2026) |
+| D-011 | 2026-12-02 | Approval gate per milestone; P1 gated behind verified MVP (M7) | Single big approval | Master-prompt workflow; limits regressions | n/a | ACCEPTED (G1, 2 Dec 2026) |
+| D-012 | 2026-12-02 | Visual QA and Docker verification are done on the user's machine (sandbox has neither) | n/a | Environment inspection | If a browser/Docker becomes available to me | ACCEPTED (G1, 2 Dec 2026) |
+| D-013 | 2026-12-02 | Do not install the Django admin site or staticfiles in the API backend | Install admin | Smaller attack surface; not needed | An admin UI becomes necessary | ACCEPTED (M0 scope) |
+| D-014 | 2026-12-02 | Backend tests may fall back to SQLite until M2; PostgreSQL-specific behaviour must be tested on real PostgreSQL | Postgres from day one | No Postgres in build sandbox; M0 has no DB features | M2 starts | ACCEPTED (M0 scope) |
+| D-015 | 2026-12-02 | Worker service deferred to M3 (no code to run yet) | Placeholder service | Avoid a failing/empty container | M3 | ACCEPTED (M0 scope) |
+| D-016 | 2026-12-02 | Fonts self-hosted via @fontsource npm packages (OFL) | CDN fonts | No third-party requests (privacy, CSP) | n/a | ACCEPTED (M0 scope) |
+| D-017 | 2026-12-03 | Sign-in lockout counters live in a DB table keyed by a SHA-256 hash of the submitted username (5 failures, 15 min: proposed values) | Counters on the user row; in-memory cache | Identical behaviour for known and unknown usernames (no enumeration); a password typed into the username box is never stored; shared across workers | Need per-IP or admin-unlock features | IMPLEMENTED in M1, awaiting your review |
+| D-018 | 2026-12-03 | Audit `actor_id` is a plain integer, not a foreign key; users are deactivated, never deleted; audit table protected by app-level immutability, a PostgreSQL trigger, and a runtime role without UPDATE/DELETE | FK with SET NULL | An FK action would need to UPDATE audit rows | User deletion becomes a requirement | IMPLEMENTED in M1, awaiting your review |
+| D-019 | 2026-12-03 | API answers 401 (not 403) to anonymous callers; sessions have a 30 min idle and 12 h absolute lifetime (proposed values) | DRF default 403 | Matches the API spec and AC-AUTH-01 | Usability feedback | IMPLEMENTED in M1, awaiting your review |
+| D-020 | 2026-12-03 | CSRF is enforced explicitly on the sign-in endpoint (login CSRF) and on all authenticated state changes | DRF default (no CSRF on anonymous views) | Closes login-CSRF gap | n/a | IMPLEMENTED in M1 |
+| D-021 | 2026-12-03 | Client IP comes from REMOTE_ADDR unless SLA_PROXY_COUNT trusted proxies are configured, then from the right-hand side of X-Forwarded-For | Trust the header always | Header spoofing would defeat throttling and audit | Different proxy topology | IMPLEMENTED in M1 |
+| D-022 | 2026-12-03 | Two database roles: OWNER (migrations, one-off commands) and RUNTIME (web process) | Single role | SR-DB-01 / SR-AUD-02 | n/a | IMPLEMENTED in M1; Docker path unverified |
+| D-023 | 2026-12-04 | Event severity (info/low/...) is separate from alert severity; failed logins are `low`, successes `info`. Alerts come only from rules (M5) | Mark failures as high | Avoids calling single events "attacks"; matches the SRS wording | Rule tuning in M5 | IMPLEMENTED in M2, awaiting your review |
+| D-024 | 2026-12-04 | Recognised-format lines with unknown messages are kept as `log.unclassified` events, not failures; malformed envelopes are failures | Fail anything unrecognised | Keeps searchable evidence; keeps failure counts meaningful | Too much noise | IMPLEMENTED in M2 |
+| D-025 | 2026-12-04 | A recognised message whose fields cannot be extracted still becomes an event flagged `fields_not_extracted` | Treat as failure | Prevents hiding failed logins by breaking the format | n/a | IMPLEMENTED in M2 |
+| D-026 | 2026-12-04 | Control/bidi characters are replaced by visible escapes (not deleted) in raw line and all fields; lines split on LF only | Strip characters; `splitlines()` | Keeps evidence, blocks line forging and display spoofing, NUL-safe for PostgreSQL | n/a | IMPLEMENTED in M2 |
+| D-027 | 2026-12-04 | Each file is ingested in one transaction; at most 1000 failure rows stored per upload (counts stay exact) | Per-batch commits | All-or-nothing results; protects the database | Files too large for one transaction | IMPLEMENTED in M2 |
+| D-028 | 2026-12-04 | `port` column = destination/service port; the client's source port is `attributes.source_port` | Store source port in `port` | SSH lines carry the client port, which is not the service port | n/a | IMPLEMENTED in M2 |
+| D-029 | 2026-12-04 | ISO 8601 and traditional syslog envelopes both supported; year rollover rule = month falls back by 6 or more | Require one format | Ubuntu 22.04+ writes ISO timestamps by default; older systems write traditional | Real logs show other patterns | IMPLEMENTED in M2 |

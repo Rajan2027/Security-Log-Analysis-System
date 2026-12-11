@@ -1,0 +1,10 @@
+# Runtime dependencies. Exact versions pinned 2026-12-02; upgrade deliberately and re-test.
+# Django 5.2 is the long-term-support line (security fixes until April 2028; see docs DECISION_LOG D-010).
+Django==5.2.19
+djangorestframework==3.18.3
+argon2-cffi==25.1.0
+gunicorn==27.0.1
+psycopg[binary]==3.3.9
+# IANA time-zone database for log timestamp conversion (zoneinfo). Minimal container images and
+# Windows may not ship one, and the parser must never depend on the host having it.
+tzdata==2026.6

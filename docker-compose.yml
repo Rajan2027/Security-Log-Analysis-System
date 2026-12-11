@@ -1,0 +1,58 @@
+# Integration environment. NOT yet run by the author (no Docker in the build sandbox):
+# see docs/07_DEVELOPMENT/CHANGELOG.md for verification status.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${SLA_DB_NAME:?set SLA_DB_NAME in .env}
+      POSTGRES_USER: ${SLA_DB_USER:?set SLA_DB_USER in .env}
+      POSTGRES_PASSWORD: ${SLA_DB_PASSWORD:?set SLA_DB_PASSWORD in .env}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No published ports: the database is reachable only on the compose network (SR-CFG-03).
+
+  app:
+    build: ./backend
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      SLA_DB_HOST: db
+      SLA_PROXY_COUNT: "1"  # the web (nginx) container is one trusted proxy
+    depends_on:
+      db:
+        condition: service_healthy
+    # Start-up sequence: (1) migrate and (2) create/refresh the least-privilege runtime role,
+    # both as the database OWNER; (3) serve as the RESTRICTED runtime role, which cannot change
+    # the schema or alter/delete audit records. One-off commands run via `docker compose exec`
+    # use the owner credentials (e.g. create_first_admin).
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+      python manage.py apply_db_grants &&
+      exec env SLA_DB_USER=$${SLA_DB_RUNTIME_USER:-sla_runtime} SLA_DB_PASSWORD=$${SLA_DB_RUNTIME_PASSWORD}
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    expose:
+      - "8000"
+
+  web:
+    build: ./frontend
+    depends_on:
+      app:
+        condition: service_healthy  # nginx starts only once the API answers (no 502 at start-up)
+    ports:
+      - "127.0.0.1:${SLA_WEB_PORT:-8080}:8080"
+
+  # The background worker service is added in milestone M3 (ingestion).
+
+volumes:
+  db_data:

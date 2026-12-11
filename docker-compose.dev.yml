@@ -1,0 +1,7 @@
+# Development helper: publishes ONLY the database, on localhost only.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+# If port 5432 is already used on your machine, set SLA_DB_DEV_PORT (for example 55432) first.
+services:
+  db:
+    ports:
+      - "127.0.0.1:${SLA_DB_DEV_PORT:-5432}:5432"

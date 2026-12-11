@@ -1,0 +1,92 @@
+/* Design tokens (docs/04_DESIGN/BRAND_GUIDELINES.md and DESIGN_SYSTEM.md).
+   Components use ONLY these semantic tokens, never raw hex values.
+   Light is the default theme; dark follows the OS setting unless the user
+   forces light via data-theme="light". Contrast ratios were computed in Phase 05/06. */
+:root {
+  --font-ui: 'IBM Plex Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  --color-bg: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-text: #1c1f23;
+  --color-text-muted: #5b6168;
+  --color-divider: #d9d6cf;
+  --color-control-border: #7a8087;
+  --color-row-hover: #eceae4;
+  --color-accent: #0b6b63;
+  --color-on-accent: #ffffff;
+  --color-focus-ring: #0b6b63;
+
+  --color-sev-critical: #b42318;
+  --color-sev-high: #b54708;
+  --color-sev-medium: #8a6100;
+  --color-sev-low: #2f5f8a;
+  --color-sev-info: #5b6168;
+  --color-sev-critical-bg: #fdebe9;
+  --color-sev-high-bg: #fdefe0;
+  --color-sev-medium-bg: #fbf1d3;
+  --color-sev-low-bg: #e6eff7;
+  --color-sev-info-bg: #eceded;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #14171a;
+    --color-surface: #1c2024;
+    --color-text: #e7e9eb;
+    --color-text-muted: #9aa1a9;
+    --color-divider: #2e343a;
+    --color-control-border: #6b737b;
+    --color-row-hover: #232a30;
+    --color-accent: #4db6ac;
+    --color-on-accent: #14171a;
+    --color-focus-ring: #4db6ac;
+    --color-sev-critical: #ff8a80;
+    --color-sev-high: #ffb066;
+    --color-sev-medium: #e8c260;
+    --color-sev-low: #7fb2e5;
+    --color-sev-info: #9aa1a9;
+    /* Dark badge tints are defined in the milestone that builds the badge component. */
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #14171a;
+  --color-surface: #1c2024;
+  --color-text: #e7e9eb;
+  --color-text-muted: #9aa1a9;
+  --color-divider: #2e343a;
+  --color-control-border: #6b737b;
+  --color-row-hover: #232a30;
+  --color-accent: #4db6ac;
+  --color-on-accent: #14171a;
+  --color-focus-ring: #4db6ac;
+  --color-sev-critical: #ff8a80;
+  --color-sev-high: #ffb066;
+  --color-sev-medium: #e8c260;
+  --color-sev-low: #7fb2e5;
+  --color-sev-info: #9aa1a9;
+  color-scheme: dark;
+}
