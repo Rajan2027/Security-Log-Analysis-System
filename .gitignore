@@ -9,3 +9,7 @@ node_modules/
 dist/
 uploads/
 *.log
+
+# Synthetic fixtures and samples are part of the test suite.
+!backend/tests/fixtures/**/*.log
+!sample-logs/*.log

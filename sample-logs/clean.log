@@ -1,0 +1,12 @@
+Dec  4 08:00:01 web01 sshd[1001]: Accepted publickey for alice from 198.51.100.10 port 50122 ssh2: ED25519 SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG
+Dec  4 08:00:01 web01 sshd[1001]: pam_unix(sshd:session): session opened for user alice(uid=1000) by (uid=0)
+Dec  4 08:05:12 web01 sudo:    alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/apt update
+Dec  4 08:05:12 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)
+Dec  4 08:05:30 web01 sudo: pam_unix(sudo:session): session closed for user root
+Dec  4 08:30:00 web01 CRON[2201]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Dec  4 08:30:01 web01 CRON[2201]: pam_unix(cron:session): session closed for user root
+Dec  4 09:00:44 web01 sshd[1001]: pam_unix(sshd:session): session closed for user alice
+Dec  4 09:10:03 web01 sshd[1250]: Accepted password for bob from 198.51.100.22 port 41888 ssh2
+Dec  4 09:10:03 web01 sshd[1250]: pam_unix(sshd:session): session opened for user bob(uid=1001) by (uid=0)
+Dec  4 09:40:19 web01 sshd[1300]: Connection closed by 198.51.100.22 port 41889
+Dec  4 09:55:00 web01 sshd[1250]: pam_unix(sshd:session): session closed for user bob

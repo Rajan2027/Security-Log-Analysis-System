@@ -1,0 +1,9 @@
+Dec  4 11:00:00 web01 systemd-logind[800]: New session 5 of user alice.
+Dec  4 11:00:01 web01 sshd[9]: Server listening on 0.0.0.0 port 22.
+Dec  4 11:00:02 web01 last message repeated 3 times
+Dec  4 11:00:03 web01 sudo:    alice : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/bin/ls
+Dec  4 11:00:04 web01 sudo:    bob : user NOT in sudoers ; TTY=pts/1 ; PWD=/home/bob ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Dec  4 11:00:05 web01 sshd[12]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.44  user=root
+Dec  4 11:00:06 web01 sshd[12]: Disconnected from invalid user admin 203.0.113.44 port 40100 [preauth]
+Dec  4 11:00:07 web01 sshd[13]: Received disconnect from 203.0.113.44 port 40100:11: Bye Bye [preauth]
+Dec  4 11:00:08 web01 sshd[14]: Failed publickey for carol from 198.51.100.31 port 40101 ssh2: RSA SHA256:abcd

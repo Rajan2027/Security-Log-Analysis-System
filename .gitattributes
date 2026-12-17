@@ -1,0 +1,3 @@
+# Fixture logs are test inputs: never rewrite their line endings.
+backend/tests/fixtures/**/*.log -text
+sample-logs/*.log -text

@@ -1,0 +1,11 @@
+this is not a syslog line at all
+Dec  4 12:00:00
+Foo  4 12:00:00 web01 sshd[1]: Failed password for root from 203.0.113.1 port 22 ssh2
+Feb 30 12:00:00 web01 sshd[1]: Failed password for root from 203.0.113.1 port 22 ssh2
+Dec 32 12:00:00 web01 sshd[1]: Failed password for root from 203.0.113.1 port 22 ssh2
+Dec  4 25:61:61 web01 sshd[1]: Failed password for root from 203.0.113.1 port 22 ssh2
+
+    
+Dec  4 12:00:00 web01
+<13>Dec  4 12:00:00 web01 sshd[1]: x
+Dec  4 12:00:00 web01 sshd[1]: Failed password for root from 203.0.113.1 port 22 ssh2

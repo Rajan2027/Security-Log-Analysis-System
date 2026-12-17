@@ -1,0 +1,4 @@
+2026-12-04T08:00:01.123456+00:00 web02 sshd[501]: Failed password for root from 203.0.113.60 port 40001 ssh2
+2026-12-04T13:30:02.000001+05:30 web02 sshd[502]: Accepted publickey for carol from 198.51.100.30 port 50000 ssh2: RSA SHA256:xyz
+2026-12-04T08:00:03Z web02 sshd[503]: Failed password for invalid user guest from 2001:db8::5 port 40002 ssh2
+2026-12-04T08:00:04.123456789+00:00 web02 sshd-session[504]: Failed password for root from 203.0.113.60 port 40003 ssh2

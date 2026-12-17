@@ -1,0 +1,8 @@
+Dec  4 14:00:01 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43000 ssh2
+Dec  4 14:00:03 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43001 ssh2
+Dec  4 14:00:05 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43002 ssh2
+Dec  4 14:00:07 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43003 ssh2
+Dec  4 14:00:09 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43004 ssh2
+Dec  4 14:00:11 web01 sshd[6001]: Failed password for deploy from 192.0.2.9 port 43005 ssh2
+Dec  4 14:00:15 web01 sshd[6001]: Accepted password for deploy from 192.0.2.9 port 43010 ssh2
+Dec  4 14:00:15 web01 sshd[6001]: pam_unix(sshd:session): session opened for user deploy(uid=1002) by (uid=0)
