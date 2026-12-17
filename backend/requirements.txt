@@ -1,6 +1,6 @@
 # Runtime dependencies. Exact versions pinned 2026-12-02; upgrade deliberately and re-test.
 # Django 5.2 is the long-term-support line (security fixes until April 2028; see docs DECISION_LOG D-010).
-Django==5.2.19
+Django==5.2.20
 djangorestframework==3.18.3
 argon2-cffi==25.1.0
 gunicorn==27.0.1
