@@ -478,3 +478,271 @@ kbd {
 .attr-row {
   display: contents;
 }
+
+/* =========================================================
+   ENTERPRISE UI POLISH
+   Global enhancements — preserve existing functionality
+   ========================================================= */
+
+/* --- Application layout --- */
+
+body {
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app-main {
+  width: 100%;
+  max-width: 1200px;
+}
+
+.app-header {
+  min-height: 60px;
+  position: relative;
+}
+
+/* --- Typography --- */
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: var(--text-lg);
+}
+
+h3 {
+  font-size: var(--text-md);
+}
+
+p {
+  line-height: 1.6;
+}
+
+.status-text,
+.hint,
+.result-count {
+  line-height: 1.5;
+}
+
+/* --- Navigation --- */
+
+.main-nav a {
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.main-nav a:hover {
+  color: var(--color-accent);
+}
+
+.main-nav a[aria-current='page'] {
+  font-weight: 600;
+}
+
+/* --- Panels and containers --- */
+
+.status-panel,
+.auth-panel,
+.filter-form {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+
+.status-panel,
+.auth-panel,
+.filter-form {
+  transition: border-color 150ms ease;
+}
+
+/* --- Form controls --- */
+
+.field input,
+.field select,
+textarea {
+  min-height: 38px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.field input:hover,
+.field select:hover,
+textarea:hover {
+  border-color: var(--color-text-muted);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.field input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.8;
+}
+
+.field input:disabled,
+.field select:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* --- Buttons --- */
+
+.button {
+  min-height: 36px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.button:not(:disabled):hover {
+  filter: brightness(0.94);
+}
+
+.button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.button-secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.button-secondary:hover {
+  background: var(--color-row-hover);
+  border-color: var(--color-control-border);
+}
+
+/* --- Tables --- */
+
+.data-table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.data-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.data-table tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.data-table td {
+  line-height: 1.5;
+}
+
+/* --- Status and severity --- */
+
+.status-badge,
+.sev-badge {
+  line-height: 1.7;
+}
+
+.status-badge {
+  background: var(--color-surface);
+}
+
+.status-running {
+  color: var(--color-sev-low);
+}
+
+.status-failed {
+  color: var(--color-sev-critical);
+}
+
+/* --- Chips and filters --- */
+
+.chip {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.chip:hover {
+  background: var(--color-row-hover);
+  border-color: var(--color-accent);
+}
+
+.check {
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--color-accent);
+}
+
+/* --- Links --- */
+
+a {
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* --- Keyboard accessibility --- */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* --- Responsive layout --- */
+
+@media (max-width: 768px) {
+  .app-header {
+    padding: var(--space-3) var(--space-4);
+    align-items: flex-start;
+  }
+
+  .main-nav {
+    margin-left: 0;
+    width: 100%;
+    gap: var(--space-3);
+  }
+
+  .app-main {
+    padding: var(--space-4);
+  }
+
+  .auth-panel {
+    margin: var(--space-4) auto;
+  }
+
+  .actions {
+    gap: var(--space-3);
+  }
+
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Reduced motion accessibility --- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
