@@ -1,5 +1,4 @@
-# Integration environment. NOT yet run by the author (no Docker in the build sandbox):
-# see docs/07_DEVELOPMENT/CHANGELOG.md for verification status.
+# Integration environment. See docs/07_DEVELOPMENT/CHANGELOG.md for verification status.
 services:
   db:
     image: postgres:18
@@ -18,6 +17,7 @@ services:
 
   app:
     build: ./backend
+    image: sla-backend:latest
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
@@ -31,7 +31,7 @@ services:
     # the schema or alter/delete audit records. One-off commands run via `docker compose exec`
     # use the owner credentials (e.g. create_first_admin).
     command: >
-      sh -c "python manage.py migrate --noinput &&
+      sh -c "env SLA_DB_STATEMENT_TIMEOUT_MS=0 python manage.py migrate --noinput &&
       python manage.py apply_db_grants &&
       exec env SLA_DB_USER=$${SLA_DB_RUNTIME_USER:-sla_runtime} SLA_DB_PASSWORD=$${SLA_DB_RUNTIME_PASSWORD}
       gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"
@@ -41,8 +41,28 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+    volumes:
+      - uploads:/data/uploads
     expose:
       - "8000"
+
+  # Background ingestion worker (milestone M3): parses uploaded logs. Same image and the same
+  # least-privilege database role as the web process; it shares the private uploads volume.
+  worker:
+    image: sla-backend:latest
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      SLA_DB_HOST: db
+    depends_on:
+      app:
+        condition: service_healthy
+    command: >
+      sh -c "exec env SLA_DB_USER=$${SLA_DB_RUNTIME_USER:-sla_runtime} SLA_DB_PASSWORD=$${SLA_DB_RUNTIME_PASSWORD}
+      python manage.py run_worker"
+    volumes:
+      - uploads:/data/uploads
+    restart: unless-stopped
 
   web:
     build: ./frontend
@@ -52,7 +72,6 @@ services:
     ports:
       - "127.0.0.1:${SLA_WEB_PORT:-8080}:8080"
 
-  # The background worker service is added in milestone M3 (ingestion).
-
 volumes:
   db_data:
+  uploads:

@@ -57,6 +57,12 @@ DATABASES = {
         "HOST": os.environ.get("SLA_DB_HOST", "localhost"),
         "PORT": os.environ.get("SLA_DB_PORT", "5432"),
         "CONN_MAX_AGE": 60,
+        # A runaway query is cancelled by PostgreSQL instead of tying up the server (SR-API-02).
+        # 0 disables the limit (used for migrations).
+        "OPTIONS": {
+            "options": "-c statement_timeout="
+            + os.environ.get("SLA_DB_STATEMENT_TIMEOUT_MS", "30000")
+        },
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -85,6 +91,12 @@ SLA_LOGIN_MAX_FAILURES = int(os.environ.get("SLA_LOGIN_MAX_FAILURES", "5"))
 SLA_LOGIN_LOCKOUT_MINUTES = int(os.environ.get("SLA_LOGIN_LOCKOUT_MINUTES", "15"))
 # Absolute session lifetime in addition to the idle timeout below (SR-AUTH-03).
 SLA_SESSION_ABSOLUTE_SECONDS = int(os.environ.get("SLA_SESSION_ABSOLUTE_SECONDS", str(12 * 3600)))
+# Uploads (M3). The size limit is enforced at nginx (12 MB wall), on Content-Length, and on the
+# saved size.
+SLA_MAX_UPLOAD_BYTES = int(os.environ.get("SLA_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+SLA_UPLOAD_DIR = os.environ.get("SLA_UPLOAD_DIR", str(BASE_DIR / "uploads"))
+SLA_JOB_MAX_ATTEMPTS = int(os.environ.get("SLA_JOB_MAX_ATTEMPTS", "3"))
+SLA_JOB_STALE_SECONDS = int(os.environ.get("SLA_JOB_STALE_SECONDS", "900"))
 # Least-privilege database role used by the running web process (core/dbgrants.py).
 SLA_DB_RUNTIME_USER = os.environ.get("SLA_DB_RUNTIME_USER", "sla_runtime")
 
@@ -101,7 +113,12 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     # Proposed defaults; to be tuned and measured (NFR-PERF / SR-API-02).
-    "DEFAULT_THROTTLE_RATES": {"anon": "60/min", "user": "600/min", "login": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "600/min",
+        "login": "10/min",
+        "upload": "30/hour",
+    },
 }
 
 # Sessions: idle timeout of 30 minutes, refreshed on activity (SR-AUTH-03).

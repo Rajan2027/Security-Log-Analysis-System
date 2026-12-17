@@ -90,4 +90,36 @@ describe('api client', () => {
     await expect(api('/x/', { ignoreUnauthorized: true })).rejects.toBeInstanceOf(ApiError);
     expect(handler).toHaveBeenCalledTimes(1);
   });
+
+  it('gives web-server error pages (no JSON body) a clear code and message', async () => {
+    const html = (status: number) =>
+      new Response('<html><body>nginx error</body></html>', {
+        status,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => html(413)),
+    );
+    await expect(api('/x/')).rejects.toMatchObject({ status: 413, code: 'file_too_large' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => html(502)),
+    );
+    await expect(api('/x/')).rejects.toMatchObject({ status: 502, code: 'server_unavailable' });
+  });
+
+  it('keeps the API message for a 413 when the body is JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        respond(413, {
+          error: { code: 'file_too_large', message: 'The file is larger than the 10 MB limit.' },
+        }),
+      ),
+    );
+    await expect(api('/x/')).rejects.toMatchObject({
+      message: 'The file is larger than the 10 MB limit.',
+    });
+  });
 });

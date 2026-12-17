@@ -1,7 +1,7 @@
 # Security Log Analysis System
 
 A learning-grade and small-scale security log analysis and investigation workspace.
-**Status: milestone M2 (parsing core). Sign-in, roles, the audit log and a tested Linux auth-log parser exist; there is no upload screen, detection or alerting yet.**
+**Status: milestone M4 (event search). You can sign in, upload a Linux `auth.log`, watch it being parsed, and search the events; detection and alerts do not exist yet.**
 It is not a production SIEM. See `docs/` for the full planning documentation
 (requirements, architecture, security, roadmap) and `docs/07_DEVELOPMENT/CHANGELOG.md`
 for what has actually been verified.
@@ -64,6 +64,19 @@ $env:SLA_DB_HOST = "localhost"; $env:SLA_DB_PORT = "55432"
 pytest -q
 cd ..; Remove-Item Env:SLA_DB_DEV_PORT; docker compose up -d     # restore the normal (unpublished) database
 ```
+
+## Using it
+1. Sign in, then choose **Upload log**.
+2. Pick a file (try `sample-logs/bruteforce.log`), name the source (for example `web01`), keep the time zone `UTC` and the year `2026` for the samples.
+3. The status page updates until the background worker finishes. A file that stays **Queued** means the worker is not running: check `docker compose ps` and `docker compose logs worker`.
+4. Lines that could not be parsed are listed under **View the failed lines**.
+
+## Searching events
+Open **Events**. Filters: time range (UTC), severity, source IP or network (for example `203.0.113.0/24`),
+username, host, event type, log source and a keyword in the message (3+ characters, not case-sensitive).
+Click a column heading to sort; click a time to open the event with its raw log line and links to related
+events. The address bar holds the whole search, so you can bookmark or share it. A search pages through the
+first 10,000 results; narrow the filters to go deeper. Slow searches are cancelled after 30 seconds.
 
 ## First administrator
 ```bash

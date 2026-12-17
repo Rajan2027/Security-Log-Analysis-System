@@ -30,4 +30,6 @@ def iter_log_lines(
                 if not rest or rest.endswith(b"\n"):
                     break
         chunk = chunk.removesuffix(b"\n").removesuffix(b"\r")
+        if line_no == 1:
+            chunk = chunk.removeprefix(b"\xef\xbb\xbf")  # UTF-8 byte-order mark
         yield line_no, chunk.decode("utf-8", errors="backslashreplace"), truncated

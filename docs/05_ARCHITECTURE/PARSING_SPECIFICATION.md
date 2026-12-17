@@ -12,6 +12,7 @@ Invariant checked by tests: `lines_read = events_stored + duplicates_skipped + l
 |---|---|
 | Lines split on LF only; trailing CR removed | Splitting on U+2028, U+0085 etc. would let an attacker forge extra log lines |
 | Max 8192 bytes per line; longer lines are cut, flagged `raw_truncated`, remainder skipped in bounded reads | Memory and CPU bounds |
+| A UTF-8 byte-order mark at the start of the file is ignored |
 | Invalid UTF-8 becomes visible `\xNN` escapes | Evidence kept, nothing lost or crashing |
 | Control characters, DEL, C1 controls, bidi overrides, zero-width and line/paragraph separators are replaced with visible escapes (`\x1b`, `\u202e`) before parsing and storage | No terminal-escape or display-spoofing attacks; NUL cannot be stored in PostgreSQL text |
 | Markup, SQL and spreadsheet-formula text is kept verbatim as data | Defence is output encoding, parameterised queries and CSV neutralisation, not "cleaning" |

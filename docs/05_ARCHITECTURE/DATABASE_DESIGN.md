@@ -86,3 +86,9 @@ Partitioning events by month: not needed at MVP volume; revisit if measured. Sin
 - **uploads:** added `lines_blank`, `failures_capped`, `year_rollovers`; invariant `lines_read = events_stored + duplicates_skipped + lines_failed`. Unique (source, sha256) detects an identical re-upload (enforced by the upload flow in M3).
 - **dedup_hash** includes an in-file occurrence index (D-007); pinned by golden-value tests.
 - Verified on PostgreSQL 16.15 including `inet` storage; PostgreSQL 18 verification pending a run in Docker.
+
+
+## 10. Changes made while implementing M4 (6 Dec 2026)
+- **Keyword index:** `ev_msg_trgm_idx`, a GIN trigram index on `UPPER(message)` (extension `pg_trgm`, created by migration `logs.0003`; PostgreSQL only). It matches the SQL that Django's case-insensitive substring filter generates. Building it locks the table against writes while it runs (7.6 s for 1,000,000 rows on the benchmark machine).
+- **Statement timeout:** every connection sets `statement_timeout` (default 30 s, `SLA_DB_STATEMENT_TIMEOUT_MS`; 0 for migrations).
+- **Measured on 1,000,000 events (PostgreSQL 16.15, 1 CPU, warm cache):** index builds took 0.4 to 2.3 s each (7.6 s for the trigram index); the table is 334 MB before indexes. See the CHANGELOG for query timings and plans.

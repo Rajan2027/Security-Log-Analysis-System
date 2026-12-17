@@ -4,17 +4,24 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { ROLE_LABELS } from './auth/types';
+import Nav from './components/Nav';
+import EventDetailPage from './pages/EventDetailPage';
+import EventsPage from './pages/EventsPage';
+import FailuresPage from './pages/FailuresPage';
 import LoginPage from './pages/LoginPage';
+import UploadDetailPage from './pages/UploadDetailPage';
+import UploadPage from './pages/UploadPage';
+import UploadsPage from './pages/UploadsPage';
 
 function FoundationPage() {
   return (
     <>
       <h1>Security Log Analysis System</h1>
       <section className="status-panel" aria-labelledby="status-heading">
-        <h2 id="status-heading">Foundation build (milestone M1)</h2>
+        <h2 id="status-heading">Foundation build (milestone M4)</h2>
         <p>
-          Sign-in, roles and the audit log are in place. No log ingestion, detection or alerting
-          exists yet, and no security data is shown.
+          Sign-in, roles, the audit log, log upload and event search are in place. Detection and
+          alerting do not exist yet, and no security data is shown beyond what you upload.
         </p>
       </section>
     </>
@@ -50,6 +57,7 @@ function Header() {
   return (
     <header className="app-header">
       <span className="app-name">Security Log Analysis System</span>
+      <Nav />
       {user && (
         <div className="session-info">
           <span>
@@ -84,6 +92,54 @@ export default function App() {
             element={
               <RequireAuth>
                 <FoundationPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/events"
+            element={
+              <RequireAuth>
+                <EventsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/events/:id"
+            element={
+              <RequireAuth>
+                <EventDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/logs/upload"
+            element={
+              <RequireAuth>
+                <UploadPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/logs/uploads"
+            element={
+              <RequireAuth>
+                <UploadsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/logs/uploads/:id"
+            element={
+              <RequireAuth>
+                <UploadDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/logs/uploads/:id/failures"
+            element={
+              <RequireAuth>
+                <FailuresPage />
               </RequireAuth>
             }
           />

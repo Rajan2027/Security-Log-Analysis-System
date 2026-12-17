@@ -42,3 +42,17 @@ Likelihood/impact are qualitative estimates for planning, not measurements. Stat
 
 ## 6. Out of scope / residual risk (honest)
 Compromise of the host OS; insider with DB superuser; sophisticated attackers evading rule-based detection (documented false negatives); zero-days in dependencies. Residual risks will be re-assessed in the Phase 11 audit.
+
+
+## 7. Implementation status after M3 (6 Dec 2026)
+Only items with executed evidence are marked. Everything else remains NOT STARTED or partial.
+| Threat | Status | Evidence |
+|---|---|---|
+| T-01 Malicious upload | **Implemented, verified** for text logs: name and content checks, size at three layers, private storage, never executed. Gaps: no virus scanning (out of scope); content that is plain text but not a log is parsed as data and mostly fails visibly | Endpoint tests; end-to-end run; mutation checks |
+| T-02 Path traversal | **Implemented, verified**: client name never reaches a path; random stored names; stored-name format re-checked before every read | Tests with `../` and `\` names; tampered stored-name test; end-to-end run |
+| T-03 Stored XSS | Partial: log text, file names and failure lines are rendered as plain text and tested; CSP is in place; events are not displayed yet (M4) | Frontend tests; header checks |
+| T-04 Log injection | **Implemented, verified** in the parser (M2) and displayed as escaped text | M2 tests |
+| T-05 Parser DoS | **Implemented, verified** for the parser (M2) plus 8 KiB line cap and 10 MiB file cap | M2 timing tests; benchmark |
+| T-10, T-11 Auth and access control | Verified for the upload endpoints (viewer 403, anonymous 401) | RBAC matrix; end-to-end run |
+| T-15 API abuse | Partial: upload rate limit, size caps, page-size cap; no query timeouts yet | Throttle test |
+| T-13 Audit tampering | Verified in M1; uploads and completions are audited | Tests; end-to-end run |

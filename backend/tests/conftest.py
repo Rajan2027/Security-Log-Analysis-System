@@ -10,6 +10,12 @@ STRONG_PASSWORD = "correct-horse-battery-staple-91"
 
 
 @pytest.fixture(autouse=True)
+def _upload_dir(settings, tmp_path):
+    """Every test gets its own private upload directory."""
+    settings.SLA_UPLOAD_DIR = str(tmp_path / "uploads")
+
+
+@pytest.fixture(autouse=True)
 def _clear_cache():
     cache.clear()  # throttle counters live in the cache
     yield

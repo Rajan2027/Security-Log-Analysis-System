@@ -20,6 +20,11 @@ if not os.environ.get("SLA_DB_HOST"):  # noqa: F405
 # with a low rate in tests/test_auth.py.
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,  # noqa: F405
-    "DEFAULT_THROTTLE_RATES": {"anon": "100000/min", "user": "100000/min", "login": "100000/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100000/min",
+        "user": "100000/min",
+        "login": "100000/min",
+        "upload": "100000/min",
+    },
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }

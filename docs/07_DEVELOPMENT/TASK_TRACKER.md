@@ -1,7 +1,7 @@
 # TASK TRACKER
 
 **Status key:** NOT STARTED · IN PROGRESS · BLOCKED · COMPLETED · VERIFIED · NOT APPLICABLE
-**Rule:** COMPLETED = implemented; VERIFIED = tests/evidence executed and recorded. Updated at the end of milestone M2 (4 Dec 2026). Tasks outside M0, M1 and M2 are NOT STARTED.
+**Rule:** COMPLETED = implemented; VERIFIED = tests/evidence executed and recorded. Updated at the end of milestone M4 (6 Dec 2026). Tasks outside M0 to M4 are NOT STARTED.
 **VERIFIED** below means automated tests were executed (see CHANGELOG evidence); anything needing a browser or Docker is called out separately as BLOCKED.
 
 | ID | Milestone | Task | Pri | Depends | Status |
@@ -30,16 +30,16 @@
 | T-025 | M2 | Parse-failure recording + control-char neutralization | P0 | T-022 | VERIFIED (automated tests, PostgreSQL 16.15) |
 | T-026 | M2 | Parser robustness/timing tests | P0 | T-022 | VERIFIED (automated tests, PostgreSQL 16.15) |
 | T-027 | M2 | Container health check; web waits for a healthy app (stops 502 at start-up) | P0 | T-005 | VERIFIED locally (gunicorn, production settings); Docker run BLOCKED: needs you |
-| T-030 | M3 | Upload endpoint + validation | P0 | T-013, T-025 | NOT STARTED |
-| T-031 | M3 | Quarantine storage (random names) | P0 | T-030 | NOT STARTED |
-| T-032 | M3 | Job queue + worker | P0 | T-030 | NOT STARTED |
-| T-033 | M3 | Batch idempotent insert | P0 | T-024, T-032 | NOT STARTED |
-| T-034 | M3 | Upload status/summary API + failures view | P0 | T-032 | NOT STARTED |
-| T-035 | M3 | Upload UI (form, progress, summary) | P0 | T-034, T-003 | NOT STARTED |
-| T-040 | M4 | Events query service + filters + pagination | P0 | T-033 | NOT STARTED |
-| T-041 | M4 | Keyword search (Postgres FTS/trgm) | P0 | T-040 | NOT STARTED |
-| T-042 | M4 | Event detail API | P0 | T-040 | NOT STARTED |
-| T-043 | M4 | Events UI (table, filter bar, detail panel) | P0 | T-040, T-003 | NOT STARTED |
+| T-030 | M3 | Upload endpoint + validation | P0 | T-013, T-025 | VERIFIED (automated tests + end-to-end run through nginx on PostgreSQL 16.15) |
+| T-031 | M3 | Quarantine storage (random names) | P0 | T-030 | VERIFIED (automated tests + end-to-end run through nginx on PostgreSQL 16.15) |
+| T-032 | M3 | Job queue + worker | P0 | T-030 | VERIFIED (automated tests + end-to-end run through nginx on PostgreSQL 16.15) |
+| T-033 | M3 | Batch idempotent insert | P0 | T-024, T-032 | VERIFIED (automated tests + end-to-end run through nginx on PostgreSQL 16.15) |
+| T-034 | M3 | Upload status/summary API + failures view | P0 | T-032 | VERIFIED (automated tests + end-to-end run through nginx on PostgreSQL 16.15) |
+| T-035 | M3 | Upload UI (form, progress, summary) | P0 | T-034, T-003 | VERIFIED (unit tests); rendering in a real browser BLOCKED: needs your screenshots |
+| T-040 | M4 | Events query service + filters + pagination | P0 | T-033 | VERIFIED (automated tests, end-to-end run through nginx, 1,000,000-event benchmark on PostgreSQL 16.15) |
+| T-041 | M4 | Keyword search (Postgres FTS/trgm) | P0 | T-040 | VERIFIED (automated tests, end-to-end run through nginx, 1,000,000-event benchmark on PostgreSQL 16.15) |
+| T-042 | M4 | Event detail API | P0 | T-040 | VERIFIED (automated tests, end-to-end run through nginx, 1,000,000-event benchmark on PostgreSQL 16.15) |
+| T-043 | M4 | Events UI (table, filter bar, detail panel) | P0 | T-040, T-003 | VERIFIED (unit tests); rendering in a real browser BLOCKED: needs your screenshots |
 | T-050 | M5 | Rule engine + rule config/versioning | P0 | T-033 | NOT STARTED |
 | T-051 | M5 | R1 failed-login threshold | P0 | T-050 | NOT STARTED |
 | T-052 | M5 | R2 multi-user failures from one IP | P0 | T-050 | NOT STARTED |

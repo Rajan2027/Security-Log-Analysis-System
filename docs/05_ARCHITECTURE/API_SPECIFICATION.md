@@ -86,3 +86,44 @@ OpenAPI schema generated from code in Phase 09 and compared against this documen
 | GET | /audit/ | Admin only. Filters: `action`, `actor` (case-insensitive exact), `from`, `to` (ISO-8601); `page`, `page_size` (max 100) |
 | GET | /health/live/ | Public. Process liveness only (does not check dependencies) |
 Error codes in use: `validation_error`, `not_authenticated` (401, with `WWW-Authenticate`), `permission_denied` (403), `not_found`, `rate_limited`, `locked`, `invalid_credentials`, `method_not_allowed`, `bad_request`, `unsupported_media_type`.
+
+
+## 6. Upload endpoints as implemented in M3 (6 Dec 2026)
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| POST | /uploads/ | Admin, Analyst | `multipart/form-data`: `file`, `log_type` (`auth_log`), `source_name` (1-100 chars; created if new), `timezone` (IANA name), `assumed_year` (1990 to next year). Returns **202** with the upload (status `queued`). Rate limit (proposed): 30/hour per user |
+| GET | /uploads/ | any role | Newest first; `?status=queued|running|done|failed`; `page`, `page_size` (max 100) |
+| GET | /uploads/{id}/ | any role | Counters, `lines_parsed`, `warnings`, `error_message`, timestamps |
+| GET | /uploads/{id}/failures/ | any role | Paginated failed lines: `line_no`, `reason`, `raw_line` (escaped text) |
+Upload errors (standard body `{"error": {"code", "message", "fields?", "details?"}}`):
+| Status | code | When |
+|---|---|---|
+| 400 | `empty_file`, `validation_error` | Empty file; bad log type, time zone, year, source name or missing file |
+| 409 | `duplicate_upload` | Same SHA-256 already uploaded for this source (`details.existing_upload_id`) |
+| 411 | `length_required` | No Content-Length |
+| 413 | `file_too_large` | Over the limit (nginx itself answers with an HTML 413 above 12 MB) |
+| 415 | `unsupported_file_type`, `archive_not_supported`, `not_text` | Name or content not accepted |
+| 429 | `rate_limited` | Too many uploads |
+Processing is asynchronous: the response means "stored and queued", not "parsed". Poll `GET /uploads/{id}/` until `status` is `done` or `failed`. Not yet implemented: deleting an upload (P1).
+
+
+## 7. Event search as implemented in M4 (6 Dec 2026)
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /events/ | any role | Search. Parameters below. Returns `count`, `page`, `page_size`, `window_limit` (10,000) and `results` |
+| GET | /events/{id}/ | any role | Full event: parsed fields, `raw_line` (escaped text), `attributes`, `upload {id, original_filename}`, `source_name` |
+| GET | /events/facets/ | any role | Static lists for the search form: severities, event types (with category and event severity) and log sources |
+Search parameters (all optional; **unknown parameters are rejected with 400 `unknown_parameter`**):
+| Parameter | Meaning |
+|---|---|
+| `from`, `to` | ISO 8601 time range, **inclusive at both ends**; no offset means UTC |
+| `severity` | repeat for several (`info`, `low`, `medium`, `high`, `critical`) |
+| `source_ip` | one address (IPv4 or IPv6) or a network such as `203.0.113.0/24` (networks need PostgreSQL) |
+| `username`, `hostname` | exact match |
+| `event_type` | repeat for several; values listed by `/events/facets/` |
+| `source`, `upload` | log source id, upload id |
+| `q` | substring of the message, 3 to 200 characters, not case-sensitive; `%` and `_` are literal |
+| `ordering` | `event_time`, `source_ip`, `username`, `hostname`, `event_type`, `severity`, each optionally prefixed with `-`; default `-event_time`; severity sorts by rank; ties are broken by id |
+| `page`, `page_size` | `page_size` at most 100; `page * page_size` may not exceed 10,000 (400 `result_window_too_large`); a page past the end is 404 |
+List items omit `raw_line` and `attributes`, and show at most 300 characters of the message (`message_truncated` says when it was cut).
+Errors: 400 `validation_error` (with `fields`), `unknown_parameter`, `cidr_not_supported`, `result_window_too_large`; 404 `not_found`; 503 `query_timeout` (a statement ran longer than 30 s and was cancelled).

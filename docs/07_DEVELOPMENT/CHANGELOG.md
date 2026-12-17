@@ -147,3 +147,105 @@ Format: date, phase/milestone, what changed, evidence. Evidence is recorded only
 **Finding 1 (build hygiene, fixed):** the app build transferred a 122 MB context because the user's local `backend/.venv` (created to run tests on Windows) was sent to Docker and copied into the image. `backend/.dockerignore` now excludes `.venv`, `venv`, `env`, `.git`, caches, `.env` and `tests`. The image works but is bloated until rebuilt.
 **Finding 2 (instructions, fixed):** the second database-check attempt failed because (a) the virtual environment was not active (`No module named 'django'`), (b) placeholder text such as "the user from .env" was typed literally, and (c) Windows PowerShell removes double quotes nested inside a single-quoted argument, so `psql -c "show server_version"` arrived as `show`. README now (a) activates the environment, (b) loads values from `.env` automatically, (c) pipes SQL through standard input with no nested quotes. Earlier database-check outputs that showed no rows were probably affected by the same quoting problem, so they are **not** counted as verification.
 **Still open:** PostgreSQL-only tests against the Docker PostgreSQL 18 (needs the corrected commands); the exact PostgreSQL 18 minor version; sign-in page screenshots at normal width, about 375 px and dark mode.
+
+## 2026-12-06: M3 Upload and ingestion
+**Scope delivered:** upload endpoint with layered validation; private quarantine storage; PostgreSQL-backed job queue and a separate worker process (`manage.py run_worker`) with retries, stale-job recovery and no re-processing of completed uploads; upload list/detail/failure APIs; React screens (upload form, status page that polls until the worker finishes, upload history, failed-lines table) and role-aware navigation; worker service and private uploads volume in Docker Compose; `healthcheck`-gated start order. No new dependencies. Not in M3: deleting uploads, running detection after ingestion (M5), searching events (M4).
+
+**Evidence (executed in the build sandbox):**
+| Check | Result |
+|---|---|
+| Backend `ruff check` / `ruff format --check` | All checks passed! / 78 files already formatted |
+| `manage.py check`; `makemigrations --check` | System check identified no issues (0 silenced).; No changes detected |
+| Backend tests, **PostgreSQL 16.15** | 328 passed, 1 skipped in 38.09s |
+| Backend tests, SQLite (PostgreSQL-only tests skipped) | 317 passed, 12 skipped in 36.07s |
+| `pip-audit -r requirements.txt` (no new dependencies in M3) | No known vulnerabilities found |
+| Frontend tests (Vitest, jsdom) | Tests 57 passed (57) |
+| Frontend | lint pass, types pass, build pass, npm audit: found 0 vulnerabilities |
+
+**Backend tests added in M3 (about 135):** storage and validation units; upload endpoint (accepted, rejected, role access, rate limit, duplicates, hostile names, markup as inert text, audit contains no file content); worker (claim order, success, retries, permanent errors, tampered stored names, stale jobs, already-done skip, replay safety, management command). Acceptance criteria exercised: AC-ING-01 to AC-ING-06 end to end, plus the role and audit checks.
+**Frontend tests added (27):** form validation, multipart request with CSRF header, server error mapping (409 with link, 413, 415, field errors, network), polling that stops at a final state, warnings, failed upload, hostile file names rendered as text, history pagination and empty states, failures table, role-based navigation.
+
+**End-to-end run (sandbox; real nginx 1.24 in front of Django and a separate worker process, both connected to PostgreSQL 16.15 as the restricted `sla_runtime` role):** analyst upload of `bruteforce.log` returned 202, the worker finished it (19 lines read, 19 stored, 0 failed, no warnings); the same file again returned 409 with the first upload's id; `malformed.log` produced 8 listed failures (readable by a Viewer); content that is not text, a `.exe` name, an empty file and a 10.9 MB file were refused with 415, 415, 400 and 413 and nothing was stored; a `../../etc/cron.d/x.log` name was stored as a random 32-hex file with mode 600 and shown as `x.log`; a Viewer upload got 403 and anonymous access 401; the Admin audit trail showed `source.created`, `upload.created` and `upload.completed`; every database connection in use was the restricted role. A 13 MB upload is stopped by nginx with an HTML 413 page, which led to a client fix (see below).
+
+**Mutation checks (protection deliberately removed; tests must fail):** backend 17 of 18 removals caught at first run: content sniffing, extension check, Content-Length requirement, file-name base-name reduction, stored-name format check, duplicate detection, Viewer upload permission, orphaned-file cleanup, upload rate limit, world-readable storage, the worker's error-message leak, retrying permanent errors, re-processing completed uploads, stale-job recovery, FIFO order, retry limit, and the storage-level size limit. The one that was not caught is the **view-level size check**: that is by design, because the storage layer enforces the same limit independently (removing either layer alone does not open a gap; each has its own test). Frontend 6 of 6 caught: multipart sent as JSON, client extension check, polling, Viewer shown the upload link, Viewer shown the form, route protection.
+
+**Defects and design problems found and fixed during M3:**
+1. The worker's connection housekeeping closed the connection held by a test's wrapping transaction; it now applies only to the long-running loop.
+2. **Design flaw:** if a worker died after committing but before closing the job, the retry would have overwritten the real counters with "0 stored, N duplicates". Completed uploads are now never re-ingested (tested, mutation-checked).
+3. A vacuous assertion in one of my own tests was removed.
+4. nginx's own 413/502 pages are HTML, so the browser would have shown only "The request failed". The client now shows "The file is too large to upload" and "The server is not available right now" (tested).
+5. A UTF-8 byte-order mark would have made the first log line unparseable; it is now ignored.
+6. A mutation test run hung because a deliberately broken retry counter retried forever (a test-harness limit, not a product bug); `worker.py` was restored and verified line by line afterwards.
+
+**NOT verified (honest limits):**
+- **Docker:** the new worker service, uploads volume, `service_healthy` ordering of the worker, and the Dockerfile's `/data/uploads` permissions have not been run (BLOCKED: needs you). The end-to-end run used sandbox processes, not containers.
+- **Browser:** the upload screens have unit tests only; layout, keyboard use, dark mode and the real file-picker are unchecked (BLOCKED: needs your screenshots and a manual upload).
+- **PostgreSQL 18** (sandbox runs 16.15); real log files from real systems; very large files near the limit through the full stack (the 10.9 MB refusal was tested, a 9 to 10 MiB acceptance through nginx was not).
+- Concurrency of several workers claiming jobs at once (the SQL is `SKIP LOCKED`, but only one worker was run).
+- **Limitations:** original files are kept after parsing and there is no delete yet, so disk use grows; progress is by polling a status, not a per-line progress bar; any Analyst or Admin can upload into any existing log source (there are no per-source permissions yet).
+
+## 2026-12-06: M4 Event search and filtering
+**Scope delivered:** event search API (time range, severity, source address or CIDR network, username, host, event type, log source, upload, keyword, sorting, paging) with strict validation; event detail and form-facets endpoints; PostgreSQL trigram index for keyword search; per-statement timeout with a clear error; 10,000-result paging window; React Events page (filter form, removable filter chips, sortable columns with `aria-sort`, result count, paging that keeps filters, all UI states) and Event detail page (raw line first, parsed fields, extra details, copy button, related-event links, back link that restores the exact search); severity badge using a shape plus a word; "View the events from this upload" link. No new dependencies. Not in M4: CSV export, saved searches, charts, detection.
+
+**Evidence (executed in the build sandbox):**
+| Check | Result |
+|---|---|
+| Backend `ruff check` / `ruff format --check` | All checks passed! / 83 files already formatted |
+| `manage.py check`; `makemigrations --check` | System check identified no issues (0 silenced).; No changes detected |
+| Backend tests, **PostgreSQL 16.15** | 429 passed, 2 skipped in 55.86s |
+| Backend tests, SQLite (PostgreSQL-only tests skipped) | 412 passed, 19 skipped in 49.65s |
+| `pip-audit -r requirements.txt` (no new dependencies in M4) | No known vulnerabilities found |
+| Frontend tests (Vitest, jsdom) | Tests 90 passed (90) |
+| Frontend | lint pass, types pass, build pass, npm audit: found 0 vulnerabilities |
+
+**New tests:** about 100 backend tests (the central one compares the API with an independent Python implementation over **80 random filter combinations on 300 generated, tie-heavy events**, comparing complete result sets across all pages; also boundaries, time-zone offsets, IPv4/IPv6/CIDR, 12 sort orders paged in sevens with checks for no skipped or repeated rows, keyword and wildcard handling, 9 hostile strings in 3 text filters plus 8 structured-filter probes, validation messages, unknown parameters, the result window, query counts, detail and facets, role access, timeout handling) and 33 frontend tests.
+**Acceptance criteria exercised:** AC-SRCH-01 (combined filters return exactly the matching events), AC-SRCH-02 (sorting and pagination consistent), AC-AUTH-04 (injection probes in search fields cause no injection).
+
+**End-to-end run (real nginx in front of Django and a worker, PostgreSQL 16.15, restricted role):** four sample logs were uploaded and processed (41 events), then searched over HTTP: all 41; CIDR `203.0.113.0/24` 32; exact `203.0.113.50` 19; root + low + keyword "Failed PASSWORD" 12; the 10-second window 02:14:10 to 02:14:20 gave 6 including both end points; a stored injection-looking username matched exactly 1 and a similar probe 0; a Viewer could run the same search; the same four counts taken directly from the database matched (41, 32, 19, 12). Error cases returned `unknown_parameter`, `result_window_too_large` and a 3-character-minimum message.
+
+**Performance measurement (NFR-PERF-02), 1,000,000 synthetic events, PostgreSQL 16.15, one CPU, warm cache, medians of three runs, with the real 30 s timeout active:**
+```
+case                                        rows  count ms   page ms  plan of the page query
+no filters, newest first                 1000000        52         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+last day                                   49601         4         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+source_ip exact, very common               52627         5         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+source_ip exact, rare                         70         1         3  Index Scan (backward) ev_srcip_time_idx logs_event; sort: quicksort
+source_ip CIDR /24                        334672        43         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+source_ip CIDR /16 (almost everything)    899734        92         4  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+username + last day                         2670         2         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+severity=low (about 40%)                  399527        49         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+severity=critical (no rows)                    0         1         1  Index Scan (backward) ev_sev_time_idx logs_event; sort: quicksort
+event_type + hostname                      59809       187         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+keyword 'Failed password' (common)        299283       467         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+keyword '10.0.0.0' (about 5%)              26084       463         4  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+keyword 'user299' (rare)                    1151        10        10  Bitmap Index Scan ev_msg_trgm_idx; sort: top-N heapsort
+keyword 'zzq' (no match)                       0         1         1  Bitmap Index Scan ev_msg_trgm_idx; sort: quicksort
+keyword + last day                         14871        26         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+sort by severity, no filter              1000000        40       572  Seq Scan logs_event; sort: top-N heapsort
+sort by -source_ip, no filter            1000000        38       139  Index Scan (backward) ev_srcip_time_idx logs_event; sort: quicksort
+sort by username, no filter              1000000        40        95  Index Scan ev_user_time_idx logs_event; sort: quicksort
+sort by -severity + last day               49601         4        41  Index Scan ev_time_idx logs_event; sort: top-N heapsort
+upload filter (all rows)                 1000000        40         3  Index Scan (backward) ev_time_idx logs_event; sort: quicksort
+
+deep page (rows 999,951 to 1,000,000, newest first): 649 ms
+last page inside the 10,000-result window (rows 9,951 to 10,000): 10 ms
+```
+Reading: every page of results came back in about 1 to 10 ms except sorts that cannot use an index (severity 572 ms, source address 139 ms, username 95 ms). The slowest part is the **result count** for broad keyword searches (about 0.47 s). Everything is far inside the proposed target of 2 s. Selective filters use their own index; common ones walk the time index backwards and stop after 50 hits; rare keywords use the trigram index. **Caveats:** the data is synthetic and uniform in shape; a cold cache is slower (the first deep-page read took 5.2 s before warming up, which is why paging is capped); a bigger table or a slower disk will give different numbers; PostgreSQL 18 was not measured.
+
+**Mutation checks (protection deliberately removed; tests must fail): all 12 CAUGHT:** `to` and `from` made exclusive, severity filter ignored, no primary-key tie-break, unknown parameters accepted, keyword treated as a regular expression, severity sorted alphabetically, result-window cap removed, heavy columns loaded for the list, log source not joined (N+1), statement timeout not translated, event list without permission check, CIDR search reduced to the network address (PostgreSQL). Frontend mutation checks from M3 still pass.
+
+**Defects and weaknesses found and fixed during M4:**
+1. The route-coverage guard in the role matrix failed because I forgot to register the new detail route: the guard did its job.
+2. My IP-sort test compared addresses as text; PostgreSQL sorts the `inet` type numerically (IPv4 before IPv6). The code was right and the test was wrong.
+3. The "no query per row" test used an arbitrary threshold and would not have noticed a missing join; it now asserts exactly two queries touch the application's tables, and a mutation confirmed it.
+4. An effect-based form reset broke a lint rule; replaced with the recommended render-time pattern.
+5. Deep paging: jumping to the last page of a million events took 5.2 s cold; searches are now limited to the first 10,000 results with a clear message.
+6. One benchmark script bug (wrong import path, duplicate timing call) and a plan printer that hid index names, fixed so the plans are readable.
+
+**NOT verified (honest limits):**
+- **Docker:** the migration step now runs with no statement timeout; the container start-up sequence with the new migration (including creating the `pg_trgm` extension as the database owner) has not been run (BLOCKED: needs you). In the sandbox the owner role is not a superuser; in Docker it is.
+- **Browser:** the Events and detail pages have unit tests only; layout, keyboard use, dark mode, the date inputs and the copy button in a real browser are unchecked (BLOCKED: needs your screenshots).
+- **PostgreSQL 18**, real-world log volumes and shapes, and performance on your machine.
+- Accessibility has not been audited with an automated tool or a screen reader.
+
+**Known limitations:** substring search cannot rank or stem; CIDR search needs PostgreSQL; the count for a very broad keyword search is the slowest step (about 0.5 s at a million events); results beyond the first 10,000 cannot be paged to (narrow the filters); times are shown only in UTC; no export yet (P1); no saved searches; the event detail is a page, not the side panel shown in the wireframes (D-045).

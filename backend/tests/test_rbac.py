@@ -13,28 +13,48 @@ from .conftest import sign_in
 
 ALL = {Role.ADMIN, Role.ANALYST, Role.VIEWER}
 # (method, path): roles allowed. Anonymous is always denied (401).
+WRITERS = {Role.ADMIN, Role.ANALYST}
 MATRIX = {
     ("GET", "/api/v1/auth/me/"): ALL,
     ("POST", "/api/v1/auth/logout/"): ALL,
     ("GET", "/api/v1/audit/"): {Role.ADMIN},
+    ("GET", "/api/v1/uploads/"): ALL,
+    ("POST", "/api/v1/uploads/"): WRITERS,
+    ("GET", "/api/v1/uploads/<int:pk>/"): ALL,
+    ("GET", "/api/v1/uploads/<int:pk>/failures/"): ALL,
+    ("GET", "/api/v1/events/"): ALL,
+    ("GET", "/api/v1/events/facets/"): ALL,
+    ("GET", "/api/v1/events/<int:pk>/"): ALL,
 }
 PUBLIC_ROUTES = {"api/v1/health/live/", "api/v1/auth/csrf/", "api/v1/auth/login/"}
 
 pytestmark = pytest.mark.django_db
 
 
+def concrete(path, upload):
+    return path.replace("<int:pk>", str(upload.pk))
+
+
+@pytest.fixture
+def upload(db):
+    from .factories import make_queued_upload
+
+    return make_queued_upload(b"Dec  4 05:12:01 web01 sshd[1]: x\n")
+
+
 @pytest.mark.parametrize("method,path", sorted(MATRIX))
-def test_anonymous_is_always_rejected(method, path):
-    assert APIClient().generic(method, path).status_code == 401
+def test_anonymous_is_always_rejected(method, path, upload):
+    assert APIClient().generic(method, concrete(path, upload)).status_code == 401
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.ANALYST, Role.VIEWER])
 @pytest.mark.parametrize("method,path", sorted(MATRIX))
-def test_role_matrix(make_user, method, path, role):
+def test_role_matrix(make_user, method, path, role, upload):
     client = sign_in(APIClient(), make_user(role))
-    response = client.generic(method, path)
+    response = client.generic(method, concrete(path, upload))
     if role in MATRIX[(method, path)]:
-        assert response.status_code in (200, 204)
+        # Allowed roles must get past authorisation; a POST without a body may still be a 400.
+        assert response.status_code not in (401, 403) and response.status_code < 500
     else:
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "permission_denied"

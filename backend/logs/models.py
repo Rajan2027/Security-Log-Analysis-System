@@ -132,3 +132,24 @@ class ParseFailure(models.Model):
     line_no = models.PositiveIntegerField()
     reason = models.CharField(max_length=64)
     raw_line = models.TextField()  # neutralised and truncated
+
+
+class JobState(models.TextChoices):
+    QUEUED = "queued", "Queued"
+    RUNNING = "running", "Running"
+    DONE = "done", "Done"
+    FAILED = "failed", "Failed"
+
+
+class IngestJob(models.Model):
+    """Work queue entry (PostgreSQL-backed; claimed with SELECT ... FOR UPDATE SKIP LOCKED)."""
+
+    upload = models.OneToOneField(Upload, on_delete=models.CASCADE, related_name="job")
+    state = models.CharField(max_length=16, choices=JobState.choices, default=JobState.QUEUED)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    locked_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(default=dj_timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["state", "created_at"], name="job_state_created_idx")]

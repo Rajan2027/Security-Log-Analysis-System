@@ -28,7 +28,7 @@ describe('App shell (signed in)', () => {
   it('does not present any fabricated security data', async () => {
     mockApi({ 'GET /auth/me/': ok({ user: analyst }) });
     renderApp('/');
-    expect(await screen.findByText(/No log ingestion, detection or alerting/)).toBeVisible();
+    expect(await screen.findByText(/Detection and alerting do not exist yet/)).toBeVisible();
   });
 
   it('shows a not-found page for unknown routes', async () => {

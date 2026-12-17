@@ -4,7 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 # Run as an unprivileged user (SR-CFG-05).
-RUN useradd --create-home --uid 10001 app
+RUN useradd --create-home --uid 10001 app \
+    && mkdir -p /data/uploads && chown app:app /data/uploads && chmod 700 /data/uploads
+ENV SLA_UPLOAD_DIR=/data/uploads
 WORKDIR /app
 
 COPY requirements.txt .
