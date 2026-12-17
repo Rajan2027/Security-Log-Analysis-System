@@ -202,6 +202,17 @@ class TestSortingAndPaging:
                     return None
                 address = ipaddress.ip_address(e.source_ip)
                 return (address.version, int(address))
+        elif connection.vendor == "postgresql" and field in {"username", "hostname", "event_type"}:
+            # Text order follows the database's locale (glibc ignores punctuation, so "' OR 1=1"
+            # sorts among the letters), not Python's code-point order. Take the expected order
+            # from the database itself: this test checks paging, not which locale PostgreSQL uses.
+            ranks = {
+                value: position
+                for position, value in enumerate(
+                    Event.objects.order_by(field).values_list(field, flat=True).distinct()
+                )
+            }
+            key = lambda e: ranks[getattr(e, field)]  # noqa: E731
         else:
             key = lambda e: getattr(e, field)  # noqa: E731
         previous = None
