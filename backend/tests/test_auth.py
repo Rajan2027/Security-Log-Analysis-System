@@ -8,7 +8,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 
-from accounts import lockout
 from accounts.models import LoginThrottle, Role, User
 from audit import actions
 from audit.models import AuditRecord
@@ -115,7 +114,7 @@ def test_success_resets_the_failure_counter(client, make_user):
     for _ in range(3):
         attempt(client, "asha", "wrong-password-123")
     assert attempt(client, "asha", STRONG_PASSWORD).status_code == 200
-    assert not LoginThrottle.objects.filter(key=lockout.key_for("asha")).exists()
+    assert not LoginThrottle.objects.exists()  # both the per-address and the account counter
     assert [attempt(client, "asha", "wrong-password-123").status_code for _ in range(3)] == [
         401
     ] * 3
@@ -219,3 +218,36 @@ def test_sessions_without_a_login_time_are_rejected(make_user):
     client = APIClient()
     client.force_login(make_user())  # no login_at: not created through our login view
     assert client.get(ME).status_code == 401
+
+
+def attempt_from(client, ip, username, password):
+    return client.post(LOGIN, {"username": username, "password": password}, REMOTE_ADDR=ip)
+
+
+def test_a_stranger_cannot_lock_the_real_user_out(client, make_user):
+    make_user(username="asha")
+    attacker = [attempt_from(client, "203.0.113.9", "asha", "wrong-password-123") for _ in range(5)]
+    assert [r.status_code for r in attacker] == [401, 401, 401, 401, 429]
+    assert attempt_from(client, "203.0.113.9", "asha", STRONG_PASSWORD).status_code == 429
+    # The account owner, from another address, is unaffected.
+    assert attempt_from(client, "198.51.100.7", "asha", STRONG_PASSWORD).status_code == 200
+
+
+def test_guessing_spread_over_many_addresses_still_locks_the_account(client, make_user, settings):
+    settings.SLA_LOGIN_MAX_FAILURES_ACCOUNT = 6
+    make_user(username="asha")
+    for index in range(5):  # each address stays below its own limit of 5
+        assert (
+            attempt_from(client, f"203.0.113.{index}", "asha", "wrong-password-123").status_code
+            == 401
+        )
+    assert attempt_from(client, "203.0.113.50", "asha", "wrong-password-123").status_code == 429
+    blocked = attempt_from(client, "198.51.100.7", "asha", STRONG_PASSWORD)
+    assert blocked.status_code == 429 and blocked.json()["error"]["code"] == "locked"
+
+
+def test_throttle_counters_use_a_cache_shared_by_all_workers():
+    from importlib import import_module
+
+    backend = import_module("config.settings.base").CACHES["default"]["BACKEND"]
+    assert "locmem" not in backend and "dummy" not in backend

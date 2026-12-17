@@ -8,6 +8,7 @@ Security posture (see docs/06_SECURITY/SECURITY_REQUIREMENTS.md):
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -88,6 +89,9 @@ USE_TZ = True
 SLA_PROXY_COUNT = int(os.environ.get("SLA_PROXY_COUNT", "0"))
 # Proposed sign-in lockout policy; to be tuned (SR-AUTH-02).
 SLA_LOGIN_MAX_FAILURES = int(os.environ.get("SLA_LOGIN_MAX_FAILURES", "5"))
+# Failures that lock the ACCOUNT regardless of address (slow or distributed guessing). Much
+# higher than the per-address limit above so that it is not a cheap way to lock someone out.
+SLA_LOGIN_MAX_FAILURES_ACCOUNT = int(os.environ.get("SLA_LOGIN_MAX_FAILURES_ACCOUNT", "30"))
 SLA_LOGIN_LOCKOUT_MINUTES = int(os.environ.get("SLA_LOGIN_LOCKOUT_MINUTES", "15"))
 # Absolute session lifetime in addition to the idle timeout below (SR-AUTH-03).
 SLA_SESSION_ABSOLUTE_SECONDS = int(os.environ.get("SLA_SESSION_ABSOLUTE_SECONDS", str(12 * 3600)))
@@ -99,6 +103,16 @@ SLA_JOB_MAX_ATTEMPTS = int(os.environ.get("SLA_JOB_MAX_ATTEMPTS", "3"))
 SLA_JOB_STALE_SECONDS = int(os.environ.get("SLA_JOB_STALE_SECONDS", "900"))
 # Least-privilege database role used by the running web process (core/dbgrants.py).
 SLA_DB_RUNTIME_USER = os.environ.get("SLA_DB_RUNTIME_USER", "sla_runtime")
+
+# Request throttles keep their counters in the cache. The default in-memory cache is private to
+# each gunicorn worker (limits are multiplied by the worker count) and is lost on restart, so use
+# a cache that all workers of the app container share.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.environ.get("SLA_CACHE_DIR", str(Path(tempfile.gettempdir()) / "sla-cache")),
+    }
+}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.ApiSessionAuthentication"],

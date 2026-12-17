@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from audit import actions
 from audit.services import record
 from core.exceptions import error_body
+from core.net import client_ip
 
 from . import lockout
 from .models import User
@@ -43,9 +44,9 @@ class LoginView(APIView):
         username = serializer.validated_data["username"]
         password = serializer.validated_data["password"]
         http_request = request._request
-        key = lockout.key_for(username)
+        counters = lockout.keys_for(username, client_ip(http_request))
 
-        remaining = lockout.seconds_remaining(key)
+        remaining = max(lockout.seconds_remaining(key) for key, _ in counters)
         if remaining:
             record(actions.LOGIN_BLOCKED, request=http_request)
             return self._locked(remaining)
@@ -54,20 +55,20 @@ class LoginView(APIView):
         if user is None:
             # The same code path and response for unknown users and wrong passwords.
             known = User.objects.filter(username__iexact=username.strip()).first()
-            locked_now = lockout.register_failure(key)
+            locked_now = any([lockout.register_failure(key, limit) for key, limit in counters])
             # Only an existing account's id is recorded. A submitted name is never stored: it
             # might be a password typed into the wrong box (SR-PRV-02).
             record(actions.LOGIN_FAILED, request=http_request, actor=known,
                    details={"reason": "invalid_credentials"})  # fmt: skip
             if locked_now:
                 record(actions.ACCOUNT_LOCKED, request=http_request, actor=known)
-                return self._locked(lockout.seconds_remaining(key))
+                return self._locked(max(lockout.seconds_remaining(key) for key, _ in counters))
             return Response(
                 error_body("invalid_credentials", "The username or password is incorrect."),
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        lockout.register_success(key)
+        lockout.register_success([key for key, _ in counters])
         login(http_request, user)  # rotates the session key and the CSRF token
         http_request.session["login_at"] = int(time.time())
         record(actions.LOGIN_SUCCEEDED, request=http_request, actor=user)

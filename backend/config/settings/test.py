@@ -16,6 +16,8 @@ ALLOWED_HOSTS = ["testserver", "localhost"]
 if not os.environ.get("SLA_DB_HOST"):  # noqa: F405
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
 # Tests make many requests from one address; the throttle itself is tested explicitly
 # with a low rate in tests/test_auth.py.
 REST_FRAMEWORK = {

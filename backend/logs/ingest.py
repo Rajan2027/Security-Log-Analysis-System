@@ -49,6 +49,14 @@ def ingest_stream(
     failures: list[ParseFailure] = []
 
     with transaction.atomic():
+        # A job re-queued while its first run is still going would otherwise run twice at once.
+        # Lock the row (the second run waits here until the first commits) and re-read it: if
+        # the file has meanwhile been ingested there is nothing to do, and re-running would
+        # overwrite the real counters with "all duplicates".
+        current = Upload.objects.select_for_update().get(pk=upload.pk)
+        if current.status == UploadStatus.DONE:
+            upload.refresh_from_db()
+            return summary
         upload.status = UploadStatus.RUNNING
         upload.started_at = dj_timezone.now()
         upload.save(update_fields=["status", "started_at"])

@@ -10,9 +10,25 @@ from django.utils import timezone
 from .models import LoginThrottle
 
 
-def key_for(username: str) -> str:
+def key_for(username: str, ip: str | None = None) -> str:
+    """Hash of the username, or of the (username, client address) pair when ``ip`` is given."""
     normalised = username.strip().lower()[:150]
-    return hashlib.sha256(("user:" + normalised).encode()).hexdigest()
+    material = "user:" + normalised + ("" if ip is None else "|ip:" + ip)
+    return hashlib.sha256(material.encode()).hexdigest()
+
+
+def keys_for(username: str, ip: str | None) -> list[tuple[str, int]]:
+    """The counters that apply to one attempt, each with the failure count that locks it.
+
+    - (username, address): a few failures lock only THAT address out of that account, so a
+      stranger guessing at ``admin`` cannot lock the real administrator out (SR-AUTH-02).
+    - username alone, with a much higher limit: still stops a slow or distributed guess against
+      one account, at a volume that is expensive for an attacker to use as a denial of service.
+    """
+    return [
+        (key_for(username, ip or "unknown"), settings.SLA_LOGIN_MAX_FAILURES),
+        (key_for(username), settings.SLA_LOGIN_MAX_FAILURES_ACCOUNT),
+    ]
 
 
 def seconds_remaining(key: str) -> int:
@@ -22,7 +38,7 @@ def seconds_remaining(key: str) -> int:
     return 0
 
 
-def register_failure(key: str) -> bool:
+def register_failure(key: str, max_failures: int | None = None) -> bool:
     """Count a failed attempt. Returns True if this attempt locked the account."""
     now = timezone.now()
     window = timedelta(minutes=settings.SLA_LOGIN_LOCKOUT_MINUTES)
@@ -34,12 +50,12 @@ def register_failure(key: str) -> bool:
             row.failures = 0  # stale failures no longer count
         row.failures += 1
         row.updated_at = now
-        locked = row.failures >= settings.SLA_LOGIN_MAX_FAILURES
+        locked = row.failures >= (max_failures or settings.SLA_LOGIN_MAX_FAILURES)
         if locked:
             row.locked_until = now + window
         row.save()
     return locked
 
 
-def register_success(key: str) -> None:
-    LoginThrottle.objects.filter(key=key).delete()
+def register_success(keys: list[str]) -> None:
+    LoginThrottle.objects.filter(key__in=keys).delete()

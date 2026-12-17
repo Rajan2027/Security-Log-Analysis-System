@@ -200,8 +200,10 @@ def test_a_replayed_ingest_of_the_same_file_is_idempotent():
     worker.run(once=True)
     with storage.open_for_read(upload.stored_name) as handle:
         summary = ingest_stream(upload, handle)
-    assert (summary.events_stored, summary.duplicates_skipped) == (0, 12)
+    assert (summary.events_stored, summary.duplicates_skipped) == (0, 0)  # finished: a no-op
     assert Event.objects.filter(upload=upload).count() == 12
+    upload.refresh_from_db()
+    assert (upload.events_stored, upload.duplicates_skipped) == (12, 0)  # real counters kept
 
 
 def test_reading_goes_through_the_storage_layer(monkeypatch):
@@ -211,3 +213,25 @@ def test_reading_goes_through_the_storage_layer(monkeypatch):
     upload = queued()
     worker.run(once=True)
     assert seen == [upload.stored_name]
+
+
+class TestConcurrentRuns:
+    def test_a_stale_second_run_does_not_overwrite_a_finished_ingest(self):
+        from logs.ingest import ingest_stream
+
+        upload = queued()
+        stale_copy = Upload.objects.get(
+            pk=upload.pk
+        )  # still says "queued", as a late worker's would
+        assert worker.run(once=True) == 1
+        stored = Event.objects.filter(upload=upload).count()
+        with storage.open_for_read(stale_copy.stored_name) as handle:
+            summary = ingest_stream(stale_copy, handle)
+        assert summary.events_stored == 0 and summary.duplicates_skipped == 0
+        upload.refresh_from_db()
+        assert (upload.status, upload.events_stored, upload.duplicates_skipped) == (
+            UploadStatus.DONE,
+            stored,
+            0,
+        )
+        assert Event.objects.filter(upload=upload).count() == stored
